@@ -582,13 +582,37 @@ jobs:
             --root "${{ steps.extract.outputs.project_root }}" \
             --log-dir "$GITHUB_WORKSPACE/.androidforge/logs" || true
 
+          
       # --------------------------------------------------
       # Step 17: Build summary
       # --------------------------------------------------
 
       - name: Build summary
         if: always()
+        shell: bash
         run: |
           python3 "$GITHUB_WORKSPACE/scripts/build_summary.py" \
             --detect "$GITHUB_WORKSPACE/detection.json" \
-            --toolchain "$GITHUB_WORK
+            --toolchain "$GITHUB_WORKSPACE/toolchain.json" \
+            --build "$GITHUB_WORKSPACE/build.json" \
+            --collect "$GITHUB_WORKSPACE/collect.json" || true
+
+          if [ -f "$GITHUB_WORKSPACE/self_heal.json" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Self-heal report" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat "$GITHUB_WORKSPACE/self_heal.json" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # --------------------------------------------------
+      # Final: Fail if build failed
+      # --------------------------------------------------
+
+      - name: Fail if build failed
+        if: steps.build.outputs.build_succeeded != 'true'
+        shell: bash
+        run: |
+          echo "::error::Android build failed. See diagnosis and AndroidForge-logs artifact."
+          exit 1
